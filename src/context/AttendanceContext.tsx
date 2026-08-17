@@ -58,6 +58,7 @@ interface AttendanceContextType {
   updateSettings: (newSettings: SettingsConfig) => void;
   addCalendarLecture: (lecture: Omit<CalendarLecture, 'id'>) => void;
   updateCalendarLectureStatus: (id: string, status: 'Attended' | 'Missed' | 'Upcoming') => void;
+  deleteCalendarLecture: (id: string) => void;
   
   getRiskStatus: (subjectId: string, type: SubjectType, period: AttendancePeriod) => RiskStatus;
   getSubjectComparisons: () => SubjectComparison[];
@@ -214,14 +215,44 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const getIAE2Record = (subjectId: string, type: SubjectType): PeriodRecord => {
-    const rec = getSubjectRecord(subjectId, type);
-    return buildPeriodRecord(rec.iae2.total, rec.iae2.present);
+    let present = 0;
+    let total = 0;
+    calendar.forEach(l => {
+      if (l.period === 'IAE-2' && l.subjectId === subjectId && l.type === type) {
+        if (l.status === 'Attended') {
+          present++;
+          total++;
+        } else if (l.status === 'Missed') {
+          total++;
+        }
+      }
+    });
+    return buildPeriodRecord(total, present);
+  };
+
+  const getPostIAE2Record = (subjectId: string, type: SubjectType): PeriodRecord => {
+    let present = 0;
+    let total = 0;
+    calendar.forEach(l => {
+      if (l.period === 'ESC' && l.subjectId === subjectId && l.type === type) { // Period is classified as ESC after IAE-2
+        if (l.status === 'Attended') {
+          present++;
+          total++;
+        } else if (l.status === 'Missed') {
+          total++;
+        }
+      }
+    });
+    return buildPeriodRecord(total, present);
   };
 
   const getESCRecord = (subjectId: string, type: SubjectType): PeriodRecord => {
-    const rec = getSubjectRecord(subjectId, type);
-    const escTotal = rec.iae1.total + rec.iae2.total + rec.postIae2.total;
-    const escPresent = rec.iae1.present + rec.iae2.present + rec.postIae2.present;
+    const iae1 = getIAE1Record(subjectId, type);
+    const iae2 = getIAE2Record(subjectId, type);
+    const post = getPostIAE2Record(subjectId, type);
+    
+    const escTotal = iae1.total + iae2.total + post.total;
+    const escPresent = iae1.present + iae2.present + post.present;
     return buildPeriodRecord(escTotal, escPresent);
   };
 
@@ -270,6 +301,9 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (newPresent > newTotal) {
       return { success: false, error: 'Present lectures cannot exceed Total lectures.' };
     }
+    if (period !== 'IAE-1') {
+      return { success: false, error: 'Only IAE-1 can be updated manually. Use the Timetable for IAE-2.' };
+    }
 
     // 0 / 0 is valid! Completely remove any comparison against IAE-1 for IAE-2 updates.
     let oldTotal = 0;
@@ -282,17 +316,11 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       if (period === 'IAE-1') {
         oldTotal = existing.iae1.total;
         oldPresent = existing.iae1.present;
-      } else if (period === 'IAE-2') {
-        oldTotal = existing.iae2.total;
-        oldPresent = existing.iae2.present;
-      } else {
-        oldTotal = existing.postIae2.total;
-        oldPresent = existing.postIae2.present;
       }
 
       const updatedRecord: SubjectAttendanceRecord = {
         ...existing,
-        [period === 'IAE-1' ? 'iae1' : period === 'IAE-2' ? 'iae2' : 'postIae2']: buildPeriodRecord(newTotal, newPresent),
+        iae1: buildPeriodRecord(newTotal, newPresent),
       };
 
       if (idx >= 0) {
@@ -304,13 +332,12 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     });
 
     // Calculate ESC combined for history log
-    const subRec = getSubjectRecord(subjectId, type);
-    const updatedIae1 = period === 'IAE-1' ? buildPeriodRecord(newTotal, newPresent) : subRec.iae1;
-    const updatedIae2 = period === 'IAE-2' ? buildPeriodRecord(newTotal, newPresent) : subRec.iae2;
-    const updatedPost = period === 'Post-IAE-2' ? buildPeriodRecord(newTotal, newPresent) : subRec.postIae2;
+    const updatedIae1 = buildPeriodRecord(newTotal, newPresent);
+    const iae2 = getIAE2Record(subjectId, type);
+    const post = getPostIAE2Record(subjectId, type);
 
-    const calcEscTotal = updatedIae1.total + updatedIae2.total + updatedPost.total;
-    const calcEscPresent = updatedIae1.present + updatedIae2.present + updatedPost.present;
+    const calcEscTotal = updatedIae1.total + iae2.total + post.total;
+    const calcEscPresent = updatedIae1.present + iae2.present + post.present;
     const calcEscPct = calcEscTotal > 0 ? Number(((calcEscPresent / calcEscTotal) * 100).toFixed(2)) : null;
 
     const historyEntry: AttendanceHistoryEntry = {
@@ -349,6 +376,10 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
   const updateCalendarLectureStatus = (id: string, status: 'Attended' | 'Missed' | 'Upcoming') => {
     setCalendar(prev => prev.map(l => l.id === id ? { ...l, status } : l));
+  };
+
+  const deleteCalendarLecture = (id: string) => {
+    setCalendar(prev => prev.filter(l => l.id !== id));
   };
 
   // Risk Status Calculator
@@ -587,21 +618,8 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         );
 
         if (matchedSub) {
-          // Update IAE-2 record independently
-          const res = updatePeriodAttendance(
-            matchedSub.id,
-            item.type,
-            'IAE-2',
-            item.iae2.total,
-            item.iae2.present,
-            'API',
-            `Automated API Portal Sync for ${matchedSub.name}`
-          );
-
-          if (res.success) {
-            updatedCount++;
-            logs.push(`Synced ${matchedSub.name} (${item.type}) IAE-2 to ${item.iae2.present}/${item.iae2.total}`);
-          }
+          // Sync logic can be adjusted later if needed, since API now needs to push to Timetable instead of records directly.
+          // Skipping API sync to records for IAE-2 to maintain single source of truth.
         }
       });
 
@@ -647,6 +665,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         updateSettings,
         addCalendarLecture,
         updateCalendarLectureStatus,
+        deleteCalendarLecture,
         getRiskStatus,
         getSubjectComparisons,
         calculateConsecutiveClassesNeeded,

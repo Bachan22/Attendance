@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useAttendance } from '../context/AttendanceContext';
 import type { SubjectType, AttendancePeriod } from '../types/attendance';
-import { ChevronLeft, ChevronRight, Plus, CheckCircle2, XCircle, CalendarDays, ListFilter } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, CheckCircle2, XCircle, CalendarDays, ListFilter, Trash2 } from 'lucide-react';
 
 export const CalendarView: React.FC = () => {
-  const { calendar, subjects, settings, addCalendarLecture, updateCalendarLectureStatus } = useAttendance();
+  const { calendar, subjects, settings, addCalendarLecture, updateCalendarLectureStatus, deleteCalendarLecture } = useAttendance();
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [viewMode, setViewMode] = useState<'agenda' | 'month'>('agenda');
 
@@ -136,6 +136,13 @@ export const CalendarView: React.FC = () => {
                         >
                           <XCircle className="w-5 h-5" />
                         </button>
+                        <button
+                          onClick={() => deleteCalendarLecture(lec.id)}
+                          className="touch-target p-2 rounded-lg transition-colors text-neutral-300 hover:text-red-600"
+                          title="Delete"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   );
@@ -181,6 +188,13 @@ export const CalendarView: React.FC = () => {
                     }`}
                   >
                     <XCircle className="w-5 h-5" />
+                  </button>
+                  <button
+                    onClick={() => deleteCalendarLecture(lec.id)}
+                    className="touch-target p-2 rounded-lg transition-colors text-neutral-300 hover:text-red-600"
+                    title="Delete"
+                  >
+                    <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
               </div>

@@ -382,25 +382,48 @@ export const WhatIfView: React.FC = () => {
 
           {/* Impact on Selected Subject */}
           {subjectImpact && (
-            <div className={`p-4 rounded-xl border flex items-center justify-between ${
+            <div className={`p-5 rounded-xl border space-y-4 ${
               subjectImpact.isBelowTarget ? 'bg-red-50 border-red-200 text-red-900' : 'bg-emerald-50 border-emerald-200 text-emerald-900'
             }`}>
-              <div>
-                <span className="font-bold text-sm block">{subjectImpact.subjectName} ({subjectImpact.type})</span>
-                <span className="text-xs font-medium">
-                  {subjectImpact.classesMissed} class(es) scheduled during date range.
+              <div className="flex justify-between items-start">
+                <div>
+                  <h4 className="text-base font-black tracking-wide">
+                    {subjectImpact.isBelowTarget ? 'NOT SAFE' : 'SAFE'}
+                  </h4>
+                  <p className="text-xs font-medium opacity-90 mt-0.5">
+                    {subjectImpact.isBelowTarget 
+                      ? 'Your attendance will fall below your target if you miss these lectures.' 
+                      : 'You can take these days off without falling below your target.'}
+                  </p>
+                </div>
+                <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${
+                  subjectImpact.isBelowTarget ? 'bg-red-200 text-red-900' : 'bg-emerald-200 text-emerald-900'
+                }`}>
+                  {subjectImpact.isBelowTarget ? 'At Risk' : 'Safe Absence'}
                 </span>
               </div>
 
-              <div className="text-right">
-                <span className="text-2xl font-black font-mono block">
-                  {subjectImpact.projectedPercentage !== null ? `${subjectImpact.projectedPercentage}%` : '--'}
-                </span>
-                <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${
-                  subjectImpact.isBelowTarget ? 'badge-status-critical' : 'badge-status-safe'
-                }`}>
-                  {subjectImpact.isBelowTarget ? 'Below Target' : 'Can Take Days Off'}
-                </span>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 pt-2 border-t border-current/10 text-xs font-medium">
+                <div>
+                  <span className="opacity-70 block mb-0.5">Current Attendance</span>
+                  <span className="font-bold text-sm block font-mono">
+                    {subjectImpact.currentPercentage !== null ? `${subjectImpact.currentPercentage}%` : '--'} ({subjectImpact.currentPresent}/{subjectImpact.currentTotal})
+                  </span>
+                </div>
+                <div>
+                  <span className="opacity-70 block mb-0.5">Affected Lectures</span>
+                  <span className="font-bold text-sm block font-mono">{subjectImpact.classesMissed}</span>
+                </div>
+                <div>
+                  <span className="opacity-70 block mb-0.5">Projected Attendance</span>
+                  <span className="font-bold text-sm block font-mono">
+                    {subjectImpact.projectedPercentage !== null ? `${subjectImpact.projectedPercentage}%` : '--'} ({subjectImpact.projectedPresent}/{subjectImpact.projectedTotal})
+                  </span>
+                </div>
+                <div>
+                  <span className="opacity-70 block mb-0.5">Target</span>
+                  <span className="font-bold text-sm block font-mono">{targetPct}%</span>
+                </div>
               </div>
             </div>
           )}

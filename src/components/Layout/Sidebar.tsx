@@ -1,28 +1,16 @@
 import React from 'react';
 import {
-  LayoutDashboard,
   ClipboardList,
-  GraduationCap,
   CalendarDays,
-  ShieldAlert,
   Calculator,
-  History,
-  RefreshCw,
   Settings,
-  GitCompare,
   User,
 } from 'lucide-react';
 
 export type ActiveTab =
-  | 'dashboard'
   | 'attendance'
-  | 'subjects'
-  | 'comparison'
   | 'calendar'
-  | 'risk'
   | 'whatif'
-  | 'history'
-  | 'api'
   | 'settings';
 
 interface SidebarProps {
@@ -32,15 +20,9 @@ interface SidebarProps {
 
 export const Sidebar: React.FC<SidebarProps> = ({ activeTab, setActiveTab }) => {
   const menuItems: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
-    { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard className="w-5 h-5" /> },
     { id: 'attendance', label: 'Attendance', icon: <ClipboardList className="w-5 h-5" /> },
-    { id: 'comparison', label: 'IAE-1 vs IAE-2 vs ESC', icon: <GitCompare className="w-5 h-5" /> },
-    { id: 'subjects', label: 'Subjects', icon: <GraduationCap className="w-5 h-5" /> },
-    { id: 'calendar', label: 'Calendar', icon: <CalendarDays className="w-5 h-5" /> },
-    { id: 'risk', label: 'Risk Center', icon: <ShieldAlert className="w-5 h-5" /> },
-    { id: 'whatif', label: 'What-If Calculator', icon: <Calculator className="w-5 h-5" /> },
-    { id: 'history', label: 'History', icon: <History className="w-5 h-5" /> },
-    { id: 'api', label: 'API Sync', icon: <RefreshCw className="w-5 h-5" /> },
+    { id: 'calendar', label: 'Timetable', icon: <CalendarDays className="w-5 h-5" /> },
+    { id: 'whatif', label: 'Calculator', icon: <Calculator className="w-5 h-5" /> },
     { id: 'settings', label: 'Settings', icon: <Settings className="w-5 h-5" /> },
   ];
 

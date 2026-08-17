@@ -6,33 +6,21 @@ import { BottomNav } from './components/Layout/BottomNav';
 import { Navbar } from './components/Layout/Navbar';
 import { UpdateAttendanceModal } from './components/UpdateAttendanceModal';
 
-import { DashboardView } from './views/DashboardView';
 import { AttendanceView } from './views/AttendanceView';
-import { ComparisonView } from './views/ComparisonView';
-import { SubjectsView } from './views/SubjectsView';
 import { CalendarView } from './views/CalendarView';
-import { RiskCenterView } from './views/RiskCenterView';
 import { WhatIfView } from './views/WhatIfView';
-import { HistoryView } from './views/HistoryView';
-import { ApiSyncView } from './views/ApiSyncView';
 import { SettingsView } from './views/SettingsView';
 import type { SubjectType } from './types/attendance';
 
 const TAB_TITLES: Record<ActiveTab, string> = {
-  dashboard: 'Dashboard',
   attendance: 'Attendance',
-  comparison: 'IAE-1 vs IAE-2 vs ESC',
-  subjects: 'Subjects',
-  calendar: 'Calendar Agenda',
-  risk: 'Risk Center',
+  calendar: 'Timetable',
   whatif: 'Attendance Calculator',
-  history: 'Attendance History',
-  api: 'College API Sync',
-  settings: 'Settings & Dates',
+  settings: 'Settings & API',
 };
 
 const AppContent: React.FC = () => {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [activeTab, setActiveTab] = useState<ActiveTab>('attendance');
 
   // Modal State
   const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
@@ -60,20 +48,13 @@ const AppContent: React.FC = () => {
           {/* Top Navbar */}
           <Navbar
             activeTabTitle={TAB_TITLES[activeTab]}
-            onOpenUpdateModal={() => handleOpenUpdateModal()}
           />
 
           {/* Page Content Container with Mobile Bottom Content Padding (pb-28 lg:pb-6) */}
           <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto pb-28 lg:pb-6">
-            {activeTab === 'dashboard' && <DashboardView onOpenUpdateModal={handleOpenUpdateModal} />}
             {activeTab === 'attendance' && <AttendanceView onOpenUpdateModal={handleOpenUpdateModal} />}
-            {activeTab === 'comparison' && <ComparisonView />}
-            {activeTab === 'subjects' && <SubjectsView onOpenUpdateModal={handleOpenUpdateModal} />}
             {activeTab === 'calendar' && <CalendarView />}
-            {activeTab === 'risk' && <RiskCenterView onOpenUpdateModal={handleOpenUpdateModal} />}
             {activeTab === 'whatif' && <WhatIfView />}
-            {activeTab === 'history' && <HistoryView />}
-            {activeTab === 'api' && <ApiSyncView />}
             {activeTab === 'settings' && <SettingsView />}
           </main>
         </div>

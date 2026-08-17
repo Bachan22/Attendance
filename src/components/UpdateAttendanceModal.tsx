@@ -20,7 +20,7 @@ export const UpdateAttendanceModal: React.FC<UpdateAttendanceModalProps> = ({
 
   const [subjectId, setSubjectId] = useState<string>(defaultSubjectId || subjects[0]?.id || '');
   const [type, setType] = useState<SubjectType>(defaultType);
-  const [period, setPeriod] = useState<'IAE-2' | 'IAE-1'>('IAE-2');
+  const period = 'IAE-1';
   const [total, setTotal] = useState<string>('0');
   const [present, setPresent] = useState<string>('0');
   const [error, setError] = useState<string | null>(null);
@@ -28,14 +28,12 @@ export const UpdateAttendanceModal: React.FC<UpdateAttendanceModalProps> = ({
 
   useEffect(() => {
     if (subjectId) {
-      const targetRecord: PeriodRecord = period === 'IAE-1'
-        ? getIAE1Record(subjectId, type)
-        : getIAE2Record(subjectId, type);
+      const targetRecord: PeriodRecord = getIAE1Record(subjectId, type);
 
       setTotal(targetRecord.total.toString());
       setPresent(targetRecord.present.toString());
     }
-  }, [subjectId, type, period, isOpen]);
+  }, [subjectId, type, isOpen]);
 
   useEffect(() => {
     if (defaultSubjectId) setSubjectId(defaultSubjectId);
@@ -45,14 +43,13 @@ export const UpdateAttendanceModal: React.FC<UpdateAttendanceModalProps> = ({
   if (!isOpen) return null;
 
   const currentSubject = subjects.find(s => s.id === subjectId);
-  const iae1Record = getIAE1Record(subjectId, type);
   const iae2Record = getIAE2Record(subjectId, type);
 
   const numTotal = parseInt(total, 10) || 0;
   const numPresent = parseInt(present, 10) || 0;
 
-  const previewIae1 = period === 'IAE-1' ? { total: numTotal, present: numPresent } : iae1Record;
-  const previewIae2 = period === 'IAE-2' ? { total: numTotal, present: numPresent } : iae2Record;
+  const previewIae1 = { total: numTotal, present: numPresent };
+  const previewIae2 = iae2Record;
 
   const previewEscTotal = previewIae1.total + previewIae2.total;
   const previewEscPresent = previewIae1.present + previewIae2.present;
@@ -78,7 +75,7 @@ export const UpdateAttendanceModal: React.FC<UpdateAttendanceModalProps> = ({
     if (!res.success) {
       setError(res.error || 'Failed to update attendance');
     } else {
-      setSuccessMsg(`Successfully updated ${period} record.`);
+      setSuccessMsg(`Successfully updated IAE-1 Baseline.`);
       setTimeout(() => {
         setSuccessMsg(null);
         onClose();
@@ -96,8 +93,8 @@ export const UpdateAttendanceModal: React.FC<UpdateAttendanceModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between pb-3 border-b border-neutral-200 sticky top-0 bg-white z-10">
           <div>
-            <h3 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight">Update Attendance</h3>
-            <p className="text-[11px] text-neutral-500">Select period and enter lecture count</p>
+            <h3 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight">Update IAE-1 Baseline</h3>
+            <p className="text-[11px] text-neutral-500">Edit locked historical IAE-1 baseline counts</p>
           </div>
           <button
             onClick={onClose}
@@ -121,25 +118,6 @@ export const UpdateAttendanceModal: React.FC<UpdateAttendanceModalProps> = ({
               <div>{successMsg}</div>
             </div>
           )}
-
-          {/* Period Selector */}
-          <div>
-            <label className="block text-xs font-semibold text-neutral-700 mb-1">Target Period</label>
-            <div className="grid grid-cols-2 gap-1.5 p-1 bg-neutral-100 border border-neutral-200 rounded-xl">
-              {(['IAE-2', 'IAE-1'] as const).map(p => (
-                <button
-                  key={p}
-                  type="button"
-                  onClick={() => setPeriod(p)}
-                  className={`touch-target py-2 text-xs font-bold rounded-lg transition-colors ${
-                    period === p ? 'bg-black text-white shadow-xs' : 'text-neutral-600 hover:text-black'
-                  }`}
-                >
-                  {p === 'IAE-2' ? 'IAE-2 Period' : 'IAE-1 (Baseline)'}
-                </button>
-              ))}
-            </div>
-          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
@@ -179,7 +157,7 @@ export const UpdateAttendanceModal: React.FC<UpdateAttendanceModalProps> = ({
           {/* Inputs starting from 0 */}
           <div className="grid grid-cols-2 gap-3.5">
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">{period} Total Lectures</label>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1">IAE-1 Total Lectures</label>
               <input
                 type="number"
                 min={0}
@@ -192,7 +170,7 @@ export const UpdateAttendanceModal: React.FC<UpdateAttendanceModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-xs font-semibold text-neutral-700 mb-1">{period} Lectures Present</label>
+              <label className="block text-xs font-semibold text-neutral-700 mb-1">IAE-1 Lectures Present</label>
               <input
                 type="number"
                 min={0}
@@ -237,7 +215,7 @@ export const UpdateAttendanceModal: React.FC<UpdateAttendanceModalProps> = ({
               type="submit"
               className="touch-target px-5 py-2.5 rounded-xl bg-black text-white text-xs font-bold hover:bg-neutral-800 transition-colors shadow-xs"
             >
-              Save {period} Update
+              Save Baseline Update
             </button>
           </div>
         </form>

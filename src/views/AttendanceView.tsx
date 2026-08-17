@@ -1,152 +1,123 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useAttendance } from '../context/AttendanceContext';
 import { PeriodSelector } from '../components/PeriodSelector';
-import { Plus } from 'lucide-react';
 import type { SubjectType } from '../types/attendance';
+import { Pencil } from 'lucide-react';
 
 interface AttendanceViewProps {
-  onOpenUpdateModal: (subjectId?: string) => void;
+  onOpenUpdateModal: (subjectId: string, type: SubjectType) => void;
 }
 
 export const AttendanceView: React.FC<AttendanceViewProps> = ({ onOpenUpdateModal }) => {
-  const { subjects, activePeriod, getPeriodRecord, settings } = useAttendance();
-  const [filterType, setFilterType] = useState<'All' | 'Theory' | 'Practical'>('All');
+  const { subjects, activePeriod, getPeriodRecord, getPeriodSummary } = useAttendance();
 
-  const rows: {
-    id: string;
-    name: string;
-    code: string;
-    type: SubjectType;
-    total: number;
-    present: number;
-    absent: number;
-    percentage: number | null;
-  }[] = [];
+  const theorySummary = getPeriodSummary(activePeriod, 'Theory');
+  const practicalSummary = getPeriodSummary(activePeriod, 'Practical');
 
-  subjects.forEach(sub => {
-    ['Theory', 'Practical'].forEach(t => {
-      const type = t as SubjectType;
+  const renderTable = (type: SubjectType, summary: ReturnType<typeof getPeriodSummary>) => {
+    // Filter subjects that have either >0 total OR we are currently in an editable period
+    // (IAE-2 should show all 0/0 rows so they can be edited)
+    const validSubjects = subjects.filter(sub => {
       const rec = getPeriodRecord(sub.id, type, activePeriod);
-      if (rec.total > 0 || activePeriod === 'IAE-1' || activePeriod === 'IAE-2') {
-        rows.push({
-          id: sub.id,
-          name: sub.name,
-          code: sub.code,
-          type,
-          total: rec.total,
-          present: rec.present,
-          absent: rec.absent,
-          percentage: rec.percentage,
-        });
-      }
+      return rec.total > 0 || activePeriod === 'IAE-1' || activePeriod === 'IAE-2';
     });
-  });
 
-  const filteredRows = rows.filter(r => {
-    if (filterType === 'All') return true;
-    return r.type === filterType;
-  });
+    if (validSubjects.length === 0) return null;
+
+    return (
+      <div className="mb-8">
+        <h2 className="text-sm font-bold text-neutral-900 tracking-wider uppercase mb-2">
+          {type === 'Theory' ? 'THEORY' : 'PRACTICAL'}
+        </h2>
+        
+        <div className="border border-neutral-300 rounded-lg overflow-hidden bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs sm:text-sm">
+              <thead className="bg-neutral-100 border-b border-neutral-300">
+                <tr>
+                  <th className="py-2.5 px-3 sm:px-4 font-semibold text-neutral-800 uppercase w-full">Subject</th>
+                  <th className="py-2.5 px-2 sm:px-4 font-semibold text-neutral-800 uppercase text-center whitespace-nowrap">
+                    <span className="hidden sm:inline">Total {type === 'Theory' ? 'Lectures' : 'Practicals'}</span>
+                    <span className="sm:hidden">Total</span>
+                  </th>
+                  <th className="py-2.5 px-2 sm:px-4 font-semibold text-neutral-800 uppercase text-center whitespace-nowrap">
+                    <span className="hidden sm:inline">{type === 'Theory' ? 'Present' : 'Attended'}</span>
+                    <span className="sm:hidden">{type === 'Theory' ? 'Pres' : 'Att'}</span>
+                  </th>
+                  <th className="py-2.5 px-2 sm:px-4 font-semibold text-neutral-800 uppercase text-center">(%)</th>
+                  {activePeriod === 'IAE-1' && <th className="py-2.5 px-2 sm:px-3 text-center"></th>}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-neutral-200">
+                {validSubjects.map(sub => {
+                  const rec = getPeriodRecord(sub.id, type, activePeriod);
+                  return (
+                    <tr key={sub.id} className="hover:bg-neutral-50 transition-colors">
+                      <td className="py-2.5 px-3 sm:px-4 text-neutral-900 leading-snug">
+                        {sub.name}
+                      </td>
+                      <td className="py-2.5 px-2 sm:px-4 text-center font-mono text-neutral-700">
+                        {rec.total}
+                      </td>
+                      <td className="py-2.5 px-2 sm:px-4 text-center font-mono text-neutral-700">
+                        {rec.present}
+                      </td>
+                      <td className={`py-2.5 px-2 sm:px-4 text-center font-mono font-semibold ${
+                        rec.percentage !== null && rec.percentage < 75 ? 'text-[#B83A3A]' : 'text-neutral-900'
+                      }`}>
+                        {rec.percentage !== null ? rec.percentage : '--'}
+                      </td>
+                      {activePeriod === 'IAE-1' && (
+                        <td className="py-2.5 px-2 sm:px-3 text-center">
+                          <button
+                            onClick={() => onOpenUpdateModal(sub.id, type)}
+                            className="p-1.5 text-neutral-400 hover:text-black hover:bg-neutral-200 rounded transition-colors"
+                            title={`Edit ${type} Attendance`}
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+              </tbody>
+              <tfoot className="bg-neutral-50 border-t border-neutral-300 font-bold text-neutral-900">
+                <tr>
+                  <td className="py-3 px-3 sm:px-4">TOTAL</td>
+                  <td className="py-3 px-2 sm:px-4 text-center font-mono">{summary.total}</td>
+                  <td className="py-3 px-2 sm:px-4 text-center font-mono">{summary.present}</td>
+                  <td className="py-3 px-2 sm:px-4 text-center font-mono"></td>
+                  {activePeriod === 'IAE-1' && <td></td>}
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </div>
+        
+        <div className="mt-3 text-sm font-semibold text-neutral-800 text-center sm:text-left sm:ml-4">
+          Overall {type === 'Theory' ? '' : 'Practical '}Attendance: {summary.percentage !== null ? `${summary.percentage}%` : '--'}
+        </div>
+      </div>
+    );
+  };
 
   return (
-    <div className="space-y-6 pb-10">
-      {/* Header & Control Bar */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-2 border-b border-neutral-200">
-        <div>
-          <h1 className="text-2xl font-bold text-neutral-900 tracking-tight">
-            Attendance Records
-          </h1>
-          <p className="text-xs text-neutral-500 mt-0.5">
-            Viewing records for <span className="font-semibold text-neutral-900">{activePeriod === 'ESC' ? 'ESC / OVERALL' : activePeriod}</span>
-          </p>
-        </div>
-
-        <div className="flex items-center gap-3">
+    <div className="max-w-4xl mx-auto pb-10">
+      {/* Header & Period Selector */}
+      <div className="flex flex-col sm:flex-row items-center justify-between mb-6 pb-4 border-b border-neutral-200 gap-4">
+        <h1 className="text-xl font-bold text-neutral-900 w-full sm:w-auto">
+          Attendance
+        </h1>
+        <div className="w-full sm:w-auto">
           <PeriodSelector />
-          <button
-            onClick={() => onOpenUpdateModal()}
-            className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-black text-white text-xs font-semibold hover:bg-neutral-800 transition-colors shadow-xs"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Update Attendance</span>
-          </button>
         </div>
       </div>
 
-      {/* Main Table Card */}
-      <div className="card-minimal p-6">
-        <div className="flex items-center justify-between mb-6">
-          <h3 className="text-base font-bold text-neutral-900">Subject Attendance List</h3>
-          {/* Type Filter */}
-          <div className="flex items-center gap-1 p-1 bg-neutral-100 rounded-lg text-xs font-medium border border-neutral-200">
-            {(['All', 'Theory', 'Practical'] as const).map(t => (
-              <button
-                key={t}
-                onClick={() => setFilterType(t)}
-                className={`px-3 py-1 rounded-md transition-colors ${
-                  filterType === t ? 'bg-white text-black font-semibold shadow-xs' : 'text-neutral-600 hover:text-black'
-                }`}
-              >
-                {t}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-xs">
-            <thead>
-              <tr className="border-b border-neutral-200 text-neutral-500 uppercase tracking-wider font-semibold">
-                <th className="pb-3 px-3">Subject</th>
-                <th className="pb-3 px-3 text-center">Type</th>
-                <th className="pb-3 px-3 text-center font-mono">Present</th>
-                <th className="pb-3 px-3 text-center font-mono">Total</th>
-                <th className="pb-3 px-3 text-center font-mono">Absent</th>
-                <th className="pb-3 px-3 text-center font-mono">Attendance %</th>
-                <th className="pb-3 px-3 text-center">Status</th>
-                <th className="pb-3 px-3 text-right">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100">
-              {filteredRows.map(r => {
-                const req = r.type === 'Theory' ? settings.requirements.theory : settings.requirements.practical;
-                const isSafe = r.percentage === null || r.percentage >= req;
-
-                return (
-                  <tr key={`${r.id}-${r.type}`} className="hover:bg-neutral-50 transition-colors">
-                    <td className="py-3.5 px-3">
-                      <span className="font-bold text-neutral-900 block">{r.name}</span>
-                      <span className="text-[10px] text-neutral-500 font-mono">{r.code}</span>
-                    </td>
-                    <td className="py-3.5 px-3 text-center">
-                      <span className="px-2 py-0.5 rounded text-[10px] font-semibold bg-neutral-100 text-neutral-700 border border-neutral-200">
-                        {r.type}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-3 text-center font-mono font-bold text-neutral-900">{r.present}</td>
-                    <td className="py-3.5 px-3 text-center font-mono text-neutral-600">{r.total}</td>
-                    <td className="py-3.5 px-3 text-center font-mono text-neutral-500">{r.absent}</td>
-                    <td className="py-3.5 px-3 text-center font-mono font-black text-sm text-neutral-900">
-                      {r.percentage !== null ? `${r.percentage}%` : '--'}
-                    </td>
-                    <td className="py-3.5 px-3 text-center">
-                      <span className={`px-2.5 py-0.5 rounded text-[10px] font-bold ${isSafe ? 'badge-status-safe' : 'badge-status-critical'}`}>
-                        {r.percentage === null ? 'No Data' : isSafe ? 'Safe' : 'Critical'}
-                      </span>
-                    </td>
-                    <td className="py-3.5 px-3 text-right">
-                      <button
-                        onClick={() => onOpenUpdateModal(r.id)}
-                        className="px-3 py-1 rounded-lg border border-neutral-200 hover:bg-neutral-100 text-neutral-800 text-[11px] font-semibold transition-colors"
-                      >
-                        Edit
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+      {/* Tables */}
+      <div className="space-y-2">
+        {renderTable('Theory', theorySummary)}
+        {renderTable('Practical', practicalSummary)}
       </div>
     </div>
   );
