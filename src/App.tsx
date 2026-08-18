@@ -4,13 +4,10 @@ import { Sidebar } from './components/Layout/Sidebar';
 import type { ActiveTab } from './components/Layout/Sidebar';
 import { BottomNav } from './components/Layout/BottomNav';
 import { Navbar } from './components/Layout/Navbar';
-import { UpdateAttendanceModal } from './components/UpdateAttendanceModal';
-
 import { AttendanceView } from './views/AttendanceView';
 import { CalendarView } from './views/CalendarView';
 import { WhatIfView } from './views/WhatIfView';
 import { SettingsView } from './views/SettingsView';
-import type { SubjectType } from './types/attendance';
 
 const TAB_TITLES: Record<ActiveTab, string> = {
   attendance: 'Attendance',
@@ -22,16 +19,7 @@ const TAB_TITLES: Record<ActiveTab, string> = {
 const AppContent: React.FC = () => {
   const [activeTab, setActiveTab] = useState<ActiveTab>('attendance');
 
-  // Modal State
-  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
-  const [selectedSubjectId, setSelectedSubjectId] = useState<string | undefined>(undefined);
-  const [selectedType, setSelectedType] = useState<SubjectType>('Theory');
 
-  const handleOpenUpdateModal = (subjectId?: string, type: SubjectType = 'Theory') => {
-    setSelectedSubjectId(subjectId);
-    setSelectedType(type);
-    setIsUpdateModalOpen(true);
-  };
 
   return (
     <div className="min-h-screen bg-[#F5F5F3] text-neutral-900 font-sans antialiased">
@@ -52,7 +40,7 @@ const AppContent: React.FC = () => {
 
           {/* Page Content Container with Mobile Bottom Content Padding (pb-28 lg:pb-6) */}
           <main className="flex-1 p-4 sm:p-6 md:p-8 overflow-y-auto pb-28 lg:pb-6">
-            {activeTab === 'attendance' && <AttendanceView onOpenUpdateModal={handleOpenUpdateModal} />}
+            {activeTab === 'attendance' && <AttendanceView />}
             {activeTab === 'calendar' && <CalendarView />}
             {activeTab === 'whatif' && <WhatIfView />}
             {activeTab === 'settings' && <SettingsView />}
@@ -66,13 +54,7 @@ const AppContent: React.FC = () => {
         setActiveTab={setActiveTab}
       />
 
-      {/* Cumulative Attendance Update Modal */}
-      <UpdateAttendanceModal
-        isOpen={isUpdateModalOpen}
-        onClose={() => setIsUpdateModalOpen(false)}
-        defaultSubjectId={selectedSubjectId}
-        defaultType={selectedType}
-      />
+
     </div>
   );
 };

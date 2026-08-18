@@ -55,6 +55,13 @@ interface AttendanceContextType {
     note?: string
   ) => { success: boolean; error?: string };
 
+  saveMultipleAttendance: (
+    period: 'IAE-1' | 'IAE-2',
+    editValues: Record<string, { total: number; present: number }>
+  ) => { success: boolean; error?: string };
+
+  saveCalendarForDate: (dateStr: string, dayLectures: CalendarLecture[]) => void;
+
   updateSettings: (newSettings: SettingsConfig) => void;
   addCalendarLecture: (lecture: Omit<CalendarLecture, 'id'>) => void;
   updateCalendarLectureStatus: (id: string, status: 'Attended' | 'Missed' | 'Upcoming') => void;
@@ -215,44 +222,32 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   };
 
   const getIAE2Record = (subjectId: string, type: SubjectType): PeriodRecord => {
-    let present = 0;
-    let total = 0;
+    const rec = getSubjectRecord(subjectId, type);
+    let timetablePresent = 0;
+    let timetableTotal = 0;
     calendar.forEach(l => {
-      if (l.period === 'IAE-2' && l.subjectId === subjectId && l.type === type) {
+      const isIAE2 = l.period === 'IAE-2' || (l.date > settings.dates.iae1EndDate && l.date <= settings.dates.iae2ExamDate);
+      if (isIAE2 && l.subjectId === subjectId && l.type === type) {
         if (l.status === 'Attended') {
-          present++;
-          total++;
+          timetablePresent++;
+          timetableTotal++;
         } else if (l.status === 'Missed') {
-          total++;
+          timetableTotal++;
         }
       }
     });
-    return buildPeriodRecord(total, present);
-  };
-
-  const getPostIAE2Record = (subjectId: string, type: SubjectType): PeriodRecord => {
-    let present = 0;
-    let total = 0;
-    calendar.forEach(l => {
-      if (l.period === 'ESC' && l.subjectId === subjectId && l.type === type) { // Period is classified as ESC after IAE-2
-        if (l.status === 'Attended') {
-          present++;
-          total++;
-        } else if (l.status === 'Missed') {
-          total++;
-        }
-      }
-    });
-    return buildPeriodRecord(total, present);
+    return buildPeriodRecord(
+      (rec.iae2?.total || 0) + timetableTotal,
+      (rec.iae2?.present || 0) + timetablePresent
+    );
   };
 
   const getESCRecord = (subjectId: string, type: SubjectType): PeriodRecord => {
     const iae1 = getIAE1Record(subjectId, type);
     const iae2 = getIAE2Record(subjectId, type);
-    const post = getPostIAE2Record(subjectId, type);
     
-    const escTotal = iae1.total + iae2.total + post.total;
-    const escPresent = iae1.present + iae2.present + post.present;
+    const escTotal = iae1.total + iae2.total;
+    const escPresent = iae1.present + iae2.present;
     return buildPeriodRecord(escTotal, escPresent);
   };
 
@@ -301,11 +296,7 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     if (newPresent > newTotal) {
       return { success: false, error: 'Present lectures cannot exceed Total lectures.' };
     }
-    if (period !== 'IAE-1') {
-      return { success: false, error: 'Only IAE-1 can be updated manually. Use the Timetable for IAE-2.' };
-    }
 
-    // 0 / 0 is valid! Completely remove any comparison against IAE-1 for IAE-2 updates.
     let oldTotal = 0;
     let oldPresent = 0;
 
@@ -316,29 +307,54 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       if (period === 'IAE-1') {
         oldTotal = existing.iae1.total;
         oldPresent = existing.iae1.present;
+        
+        const updatedRecord: SubjectAttendanceRecord = {
+          ...existing,
+          iae1: buildPeriodRecord(newTotal, newPresent),
+        };
+
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = updatedRecord;
+          return copy;
+        }
+        return [...prev, updatedRecord];
+      } else if (period === 'IAE-2') {
+        oldTotal = existing.iae2.total;
+        oldPresent = existing.iae2.present;
+
+        let timetablePresent = 0;
+        let timetableTotal = 0;
+        calendar.forEach(l => {
+          const isIAE2 = l.period === 'IAE-2' || (l.date > settings.dates.iae1EndDate && l.date <= settings.dates.iae2ExamDate);
+          if (isIAE2 && l.subjectId === subjectId && l.type === type) {
+            if (l.status === 'Attended') {
+              timetablePresent++;
+              timetableTotal++;
+            } else if (l.status === 'Missed') {
+              timetableTotal++;
+            }
+          }
+        });
+
+        const manualTotal = Math.max(0, newTotal - timetableTotal);
+        const manualPresent = Math.min(manualTotal, Math.max(0, newPresent - timetablePresent));
+
+        const updatedRecord: SubjectAttendanceRecord = {
+          ...existing,
+          iae2: buildPeriodRecord(manualTotal, manualPresent),
+        };
+
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = updatedRecord;
+          return copy;
+        }
+        return [...prev, updatedRecord];
       }
 
-      const updatedRecord: SubjectAttendanceRecord = {
-        ...existing,
-        iae1: buildPeriodRecord(newTotal, newPresent),
-      };
-
-      if (idx >= 0) {
-        const copy = [...prev];
-        copy[idx] = updatedRecord;
-        return copy;
-      }
-      return [...prev, updatedRecord];
+      return prev;
     });
-
-    // Calculate ESC combined for history log
-    const updatedIae1 = buildPeriodRecord(newTotal, newPresent);
-    const iae2 = getIAE2Record(subjectId, type);
-    const post = getPostIAE2Record(subjectId, type);
-
-    const calcEscTotal = updatedIae1.total + iae2.total + post.total;
-    const calcEscPresent = updatedIae1.present + iae2.present + post.present;
-    const calcEscPct = calcEscTotal > 0 ? Number(((calcEscPresent / calcEscTotal) * 100).toFixed(2)) : null;
 
     const historyEntry: AttendanceHistoryEntry = {
       id: `hist-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
@@ -351,15 +367,89 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       oldPresent,
       newTotal,
       newPresent,
-      calculatedEscTotal: calcEscTotal,
-      calculatedEscPresent: calcEscPresent,
-      calculatedEscPercentage: calcEscPct,
+      calculatedEscTotal: newTotal,
+      calculatedEscPresent: newPresent,
+      calculatedEscPercentage: newTotal > 0 ? Number(((newPresent / newTotal) * 100).toFixed(2)) : null,
       note: note || `Updated ${period} record`,
     };
 
     setHistory(prev => [historyEntry, ...prev]);
 
     return { success: true };
+  };
+
+  const saveMultipleAttendance = (
+    period: 'IAE-1' | 'IAE-2',
+    editValues: Record<string, { total: number; present: number }>
+  ): { success: boolean; error?: string } => {
+    for (const key in editValues) {
+      const { total, present } = editValues[key];
+      if (total < 0 || present < 0) {
+        return { success: false, error: 'Total and Present lectures cannot be negative.' };
+      }
+      if (present > total) {
+        return { success: false, error: 'Present lectures cannot exceed Total lectures.' };
+      }
+    }
+
+    setRecords(prev => {
+      const copy = [...prev];
+      for (const key in editValues) {
+        const [subjectId, typeStr] = key.split('-');
+        const type = typeStr as SubjectType;
+        const { total, present } = editValues[key];
+
+        const idx = copy.findIndex(r => r.subjectId === subjectId && r.type === type);
+        const existing = idx >= 0 ? copy[idx] : getSubjectRecord(subjectId, type);
+
+        let updatedRecord: SubjectAttendanceRecord;
+
+        if (period === 'IAE-1') {
+          updatedRecord = {
+            ...existing,
+            iae1: buildPeriodRecord(total, present),
+          };
+        } else {
+          let timetablePresent = 0;
+          let timetableTotal = 0;
+          calendar.forEach(l => {
+            const isIAE2 = l.period === 'IAE-2' || (l.date > settings.dates.iae1EndDate && l.date <= settings.dates.iae2ExamDate);
+            if (isIAE2 && l.subjectId === subjectId && l.type === type) {
+              if (l.status === 'Attended') {
+                timetablePresent++;
+                timetableTotal++;
+              } else if (l.status === 'Missed') {
+                timetableTotal++;
+              }
+            }
+          });
+
+          const manualTotal = Math.max(0, total - timetableTotal);
+          const manualPresent = Math.min(manualTotal, Math.max(0, present - timetablePresent));
+
+          updatedRecord = {
+            ...existing,
+            iae2: buildPeriodRecord(manualTotal, manualPresent),
+          };
+        }
+
+        if (idx >= 0) {
+          copy[idx] = updatedRecord;
+        } else {
+          copy.push(updatedRecord);
+        }
+      }
+      return copy;
+    });
+
+    return { success: true };
+  };
+
+  const saveCalendarForDate = (dateStr: string, dayLectures: CalendarLecture[]) => {
+    setCalendar(prev => {
+      const rest = prev.filter(l => l.date !== dateStr);
+      return [...rest, ...dayLectures];
+    });
   };
 
   const updateSettings = (newSettings: SettingsConfig) => {
@@ -662,6 +752,8 @@ export const AttendanceProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         getPeriodRecord,
         getPeriodSummary,
         updatePeriodAttendance,
+        saveMultipleAttendance,
+        saveCalendarForDate,
         updateSettings,
         addCalendarLecture,
         updateCalendarLectureStatus,
